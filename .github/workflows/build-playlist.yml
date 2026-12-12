@@ -1,0 +1,42 @@
+name: Build playlist
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build playlist.m3u from iptv-org lists
+        run: |
+          set -euo pipefail
+          mkdir -p src
+          curl -fsSL -o src/ci.m3u      https://iptv-org.github.io/iptv/countries/ci.m3u
+          curl -fsSL -o src/fra.m3u     https://iptv-org.github.io/iptv/languages/fra.m3u
+          curl -fsSL -o src/sports.m3u  https://iptv-org.github.io/iptv/categories/sports.m3u
+          curl -fsSL -o src/movies.m3u  https://iptv-org.github.io/iptv/categories/movies.m3u
+          curl -fsSL -o src/series.m3u  https://iptv-org.github.io/iptv/categories/series.m3u
+
+          node build.js > playlist.m3u
+
+          echo "EXTINF: $(grep -c '^#EXTINF' playlist.m3u)"
+
+      - name: Commit playlist
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- playlist.m3u; then
+            echo "No change"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add playlist.m3u
+          git commit -m "Update playlist.m3u from iptv-org"
+          git push
