@@ -1,1 +1,2 @@
-test
+// probe test
+console.log('ok');
